@@ -1,323 +1,358 @@
+import sys
+from pathlib import Path
 
+# ----------------------------------------------------
+# Project Root
+# ----------------------------------------------------
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
-from io import BytesIO
+if str(ROOT_DIR) not in sys.path:
+    sys.path.append(str(ROOT_DIR))
 
-from sidebar import show_sidebar
-
-from ai_assistant import answer_question
-
-from ui import (
-    show_header,
-    show_kpis,
-    show_summary,
-    show_footer
-)
-
+# ----------------------------------------------------
+# Imports
+# ----------------------------------------------------
+import streamlit as st
 import pandas as pd
 
-import streamlit as st
-
-
-
-from dashboard_engine import (
+from dashboard.dashboard_engine import (
     load_dashboard_data,
     calculate_dashboard_kpis,
-    executive_summary,
     generate_business_insights,
-    business_health_score
+    business_health_score,
+    prepare_ai_context
 )
 
-from dashboard_charts import (
-    monthly_sales_chart,
-    region_sales_chart,
-    category_sales_chart,
-    brand_sales_chart,
-    top_products_chart,
-    top_customers_chart,
-    sales_profit_trend_chart
-)
+from ai.executive_summary import generate_executive_summary
+from ai.ai_chat import ask_business_question
+from ai.business_advisor import generate_business_advice
 
-from filters import apply_filters
-
-
-"""
-app.py
-------------------------------------
-Smart Sales Analyzer Pro Web Dashboard
-"""
-
-import streamlit as st
-
-from dashboard_engine import (
-    load_dashboard_data,
-    calculate_dashboard_kpis
-)
-
-def format_currency(value):
-    """
-    Format currency for KPI cards
-    """
-
-    if value >= 1_000_000_000:
-        return f"₹ {value/1_000_000_000:.2f}B"
-
-    elif value >= 1_000_000:
-        return f"₹ {value/1_000_000:.2f}M"
-
-    elif value >= 1_000:
-        return f"₹ {value/1_000:.2f}K"
-
-    else:
-        return f"₹ {value:,.2f}"
-
-
-# ----------------------------
-# Page Configuration
-# ----------------------------
-
+# ----------------------------------------------------
+# Page Config
+# ----------------------------------------------------
 st.set_page_config(
     page_title="Smart Sales Analyzer Pro",
     page_icon="📊",
     layout="wide"
 )
 
+# ----------------------------------------------------
+# Session State
+# ----------------------------------------------------
+if "summary" not in st.session_state:
+    st.session_state.summary = ""
 
-# ----------------------------
+if "chat_answer" not in st.session_state:
+    st.session_state.chat_answer = ""
+
+if "business_advice" not in st.session_state:
+    st.session_state.business_advice = ""
+
+# ----------------------------------------------------
 # Title
-# ----------------------------
+# ----------------------------------------------------
+st.title("🚀 Smart Sales Analyzer Pro v3")
+st.caption("AI Powered Business Intelligence Platform")
 
-show_header()
+st.divider()
 
-# ----------------------------
-# Load Data
-# ----------------------------
-
+# ----------------------------------------------------
+# Load Dataset
+# ----------------------------------------------------
 df = load_dashboard_data()
 
-df = apply_filters(df)
+if df is None or len(df) == 0:
+    st.error("No dataset found.")
+    st.stop()
 
-show_sidebar(df)
-
+# ----------------------------------------------------
+# Calculate KPIs
+# ----------------------------------------------------
 kpis = calculate_dashboard_kpis(df)
 
-##show_header()
+ai_context = prepare_ai_context(df, kpis)
 
-score, health = business_health_score(kpis)
+st.subheader("📊 Business KPI Dashboard")
 
-st.success(f"⭐ Overall Business Health Score: {score}/100")
+col1, col2, col3, col4 = st.columns(4)
 
-col1, col2 = st.columns(2)
+col1.metric(
+    "Revenue",
+    f"₹ {kpis['Total Sales']:,.0f}"
+)
 
-with col1:
-    st.write(f"**Sales:** {health['Sales']}")
-    st.write(f"**Profit Margin:** {health['Profit Margin']}")
-    st.write(f"**Average Order Value:** {health['Average Order Value']}")
+col2.metric(
+    "Profit",
+    f"₹ {kpis['Total Profit']:,.0f}"
+)
 
-with col2:
-    st.write(f"**Best Region:** {health['Best Region']}")
-    st.write(f"**Best Brand:** {health['Best Brand']}")
+col3.metric(
+    "Orders",
+    f"{kpis['Total Orders']:,}"
+)
+
+col4.metric(
+    "Profit Margin",
+    f"{kpis['Profit Margin %']:.2f}%"
+)
 
 st.divider()
 
-##show_kpis(kpis)
+# ---------------------------------------------------
+# AI EXECUTIVE SUMMARY
+# ---------------------------------------------------
 
-# ----------------------------
-# KPI Calculation
-# ----------------------------
+st.subheader("🤖 AI Business Intelligence")
 
-kpis = calculate_dashboard_kpis(df)
+if "ai_response" not in st.session_state:
+    st.session_state["ai_response"] = None
 
-
-# ----------------------------
-# KPI Cards
-# ----------------------------
-
-# ----------------------------
-# KPI Cards
-# ----------------------------
-
-show_kpis(kpis)
-
-show_summary(executive_summary(kpis)
-)
-
-st.markdown(
-    generate_business_insights(
-        df,
-        kpis
-    )
-)
-
-excel_buffer = BytesIO()
-
-with pd.ExcelWriter(
-    excel_buffer,
-    engine="openpyxl"
-) as writer:
-
-    df.to_excel(
-        writer,
-        index=False,
-        sheet_name="Sales Data"
-    )
-
-excel_data = excel_buffer.getvalue()
-
-st.divider()
-
-st.divider()
-
-st.subheader("🤖 Ask Your Sales Data")
-
-questions = [
-    "Which region generated the highest sales?",
-    "Who is the top customer?",
-    "Which brand performs the best?",
-    "Which region performs the best?"
-]
-
-selected_question = st.selectbox(
-    "Choose a business question",
-    questions
-)
-
-if st.button("💬 Get Answer", use_container_width=True):
-    answer = answer_question(
-        selected_question,
-        df,
-        kpis
-    )
-
-    st.success(answer)
-
-st.subheader("📈 Sales vs Profit Trend")
-
-st.plotly_chart(
-    sales_profit_trend_chart(df),
+if st.button(
+    "🚀 Generate AI Executive Summary",
     use_container_width=True
+):
+
+    with st.spinner("Gemini is analyzing your business..."):
+
+        ai_response = generate_executive_summary(ai_context)
+
+        st.session_state["ai_response"] = ai_response
+
+# ---------------------------------------------------
+# SHOW AI RESPONSE
+# ---------------------------------------------------
+
+if st.session_state["ai_response"]:
+
+    ai_response = st.session_state["ai_response"]
+
+    st.success("✅ AI Analysis Complete")
+
+    with st.container(border=True):
+
+        st.markdown("## 🧠 AI Business Intelligence Report")
+
+        tabs = st.tabs([
+            "📈 Executive Summary",
+            "💪 Strengths",
+            "⚠ Risks",
+            "🚀 Opportunities",
+            "✅ Action Plan"
+        ])
+
+        sections = ai_response.split("###")
+
+        summary = ""
+        strengths = ""
+        risks = ""
+        opportunities = ""
+        actions = ""
+
+        for section in sections:
+
+            section_lower = section.lower()
+
+            if "strength" in section_lower:
+                strengths = section.strip()
+
+            elif "risk" in section_lower:
+                risks = section.strip()
+
+            elif "opportun" in section_lower:
+                opportunities = section.strip()
+
+            elif "action" in section_lower or "recommend" in section_lower:
+                actions = section.strip()
+
+            else:
+                summary += section
+
+        with tabs[0]:
+
+            st.markdown(summary)
+
+        with tabs[1]:
+
+            if strengths:
+                st.markdown(strengths)
+            else:
+                st.info("No strengths detected.")
+
+        with tabs[2]:
+
+            if risks:
+                st.markdown(risks)
+            else:
+                st.info("No risks detected.")
+
+        with tabs[3]:
+
+            if opportunities:
+                st.markdown(opportunities)
+            else:
+                st.info("No opportunities detected.")
+
+        with tabs[4]:
+
+            if actions:
+                st.markdown(actions)
+            else:
+                st.info("No recommendations generated.")
+
+st.divider()
+
+# ---------------------------------------------------
+# ASK YOUR DATA
+# ---------------------------------------------------
+
+st.subheader("💬 Ask Your Data")
+
+question = st.text_input(
+    "Ask a business question",
+    placeholder="Example: Which region is underperforming?"
 )
 
+if "chat_response" not in st.session_state:
+    st.session_state["chat_response"] = None
 
-
-# ----------------------------
-# Data Preview
-# ----------------------------
-
-st.divider()
-
-col1, col2 = st.columns(2)
-
-with col1:
-
-    st.subheader("📈 Monthly Sales Trend")
-
-    st.plotly_chart(
-        monthly_sales_chart(df),
-        use_container_width=True
-    )
-
-with col2:
-
-    st.subheader("🌍 Region-wise Sales")
-
-    st.plotly_chart(
-        region_sales_chart(df),
-        use_container_width=True
-    )
-
-st.divider()
-
-st.subheader("🥧 Category-wise Sales")
-
-st.plotly_chart(
-    category_sales_chart(df),
+if st.button(
+    "🤖 Ask AI",
     use_container_width=True
-)
+):
+
+    if question.strip() == "":
+
+        st.warning("Please enter a question.")
+
+    else:
+
+        with st.spinner("Thinking..."):
+
+            chat_prompt = {
+
+                "Question": question,
+
+                "Revenue": f"₹ {kpis['Total Sales']:,.0f}",
+
+                "Profit": f"₹ {kpis['Total Profit']:,.0f}",
+
+                "Orders": f"{kpis['Total Orders']:,}",
+
+                "Profit Margin": f"{kpis['Profit Margin %']}%",
+
+                "Average Order Value": f"₹ {kpis['Average Order Value']:,.2f}",
+
+                "Top Region": kpis["Best Region"],
+
+                "Top Brand": kpis["Best Brand"]
+
+            }
+
+            response = ask_business_question(question,ai_context)
+
+            st.session_state["chat_response"] = response
+
+if st.session_state["chat_response"]:
+
+    st.info(st.session_state["chat_response"])
 
 st.divider()
 
-st.subheader(
-    "Sales Data Preview"
-)
+st.subheader("🧠 AI Business Advisor")
 
+if "business_advice" not in st.session_state:
+    st.session_state["business_advice"] = None
 
-# ----------------------------
-# Export Filtered Data
-# ----------------------------
+if st.button("📈 Generate Business Advice", use_container_width=True):
+
+    with st.spinner("Analyzing business strategy..."):
+
+        advice = generate_business_advice(ai_context)
+
+        st.session_state["business_advice"] = advice
+
+if st.session_state["business_advice"]:
+
+    st.success("AI Business Advisor")
+
+    st.markdown(st.session_state["business_advice"])
+
+# ---------------------------------------------------
+# BUSINESS HEALTH
+# ---------------------------------------------------
 
 st.divider()
 
-st.subheader("📥 Export Filtered Data")
+st.subheader("📈 Business Health")
 
-col1, col2 = st.columns(2)
+score, status = business_health_score(kpis)
 
-# ---------------- CSV ----------------
+health_col1, health_col2 = st.columns(2)
 
-csv = df.to_csv(index=False).encode("utf-8")
+with health_col1:
 
-with col1:
-
-    st.download_button(
-        label="⬇ Download CSV",
-        data=csv,
-        file_name="Filtered_Sales_Data.csv",
-        mime="text/csv",
-        use_container_width=True
+    st.metric(
+        "Business Health Score",
+        score
     )
 
-# ---------------- Excel ----------------
+with health_col2:
 
-excel_buffer = BytesIO()
+    st.write("### 📋 Business Status")
 
-with pd.ExcelWriter(
-    excel_buffer,
-    engine="openpyxl"
-) as writer:
+    if isinstance(status, dict):
 
-    df.to_excel(
-        writer,
-        index=False,
-        sheet_name="Sales Data"
-    )
+        for key, value in status.items():
 
-excel_data = excel_buffer.getvalue()
+            st.write(f"**{key}** : {value}")
 
-with col2:
+    else:
 
-    st.download_button(
-        label="📊 Download Excel",
-        data=excel_data,
-        file_name="Filtered_Sales_Data.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True
-    )
+        st.success(status)
+
+# ---------------------------------------------------
+# BUSINESS INSIGHTS
+# ---------------------------------------------------
+
+st.divider()
+
+st.subheader("📊 Rule Based Business Insights")
+
+try:
+
+    insights = generate_business_insights(df, kpis)
+
+    if isinstance(insights, list):
+
+        for item in insights:
+
+            st.write("•", item)
+
+    else:
+
+        st.write(insights)
+
+except Exception as e:
+
+    st.warning(e)
+
+# ---------------------------------------------------
+# DATA PREVIEW
+# ---------------------------------------------------
+
+st.divider()
+
+st.subheader("📋 Dataset Preview")
+
 st.dataframe(
-    df.head(20)
-)
-
-st.subheader("🏷️ Brand-wise Sales")
-
-st.plotly_chart(
-    brand_sales_chart(df),
+    df.head(20),
     use_container_width=True
 )
 
-st.divider()
+# ---------------------------------------------------
+# KPI DEBUG
+# ---------------------------------------------------
 
-st.subheader("🏆 Top 10 Products")
+with st.expander("🔍 Dashboard KPI Values"):
 
-st.plotly_chart(
-    top_products_chart(df),
-    use_container_width=True
-)
-
-st.divider()
-
-st.subheader("👥 Top 10 Customers")
-
-st.plotly_chart(
-    top_customers_chart(df),
-    use_container_width=True
-)
-
-show_footer()
+    st.write(kpis)

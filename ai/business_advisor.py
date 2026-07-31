@@ -7,24 +7,12 @@ from ai.llm_engine import ask_llm
 from ai.prompts import BUSINESS_ADVISOR_PROMPT
 
 
-def generate_business_advice(business_data: dict) -> str:
+def generate_business_advice(ai_context: str) -> str:
     """
-    Generates strategic business recommendations
-    using available KPI data.
+    Generate strategic business recommendations.
     """
 
-    prompt = BUSINESS_ADVISOR_PROMPT + "\n\n"
-
-    prompt += "Business KPI Data\n"
-    prompt += "-----------------\n"
-
-    for key, value in business_data.items():
-        prompt += f"{key}: {value}\n"
-
-    prompt += """
-
-Please generate a professional management advisory report.
-
-"""
-
-    return ask_llm(prompt)
+    return ask_llm(
+        BUSINESS_ADVISOR_PROMPT,
+        ai_context
+    )

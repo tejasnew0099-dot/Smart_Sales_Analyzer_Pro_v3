@@ -1,16 +1,32 @@
 """
 dashboard_engine.py
-------------------------------------
-Dashboard Data Engine
+-----------------------------------------
+Smart Sales Analyzer Pro v3
+Business Intelligence Engine
 """
 
+from pathlib import Path
+
 import pandas as pd
+import streamlit as st
 
+@st.cache_data(show_spinner="Loading Sales Data...")
+def load_dashboard_data():
+    """
+    Load sales dataset.
+    """
 
-def load_dashboard_data(file_path="data/Sales_Data.csv"):
+    file_path = (
+        Path(__file__).resolve().parent.parent
+        / "data"
+        / "Sales_Data.csv"
+    )
+
     df = pd.read_csv(file_path)
 
-    df["Invoice Date"] = pd.to_datetime(df["Invoice Date"])
+    df["Invoice Date"] = pd.to_datetime(
+        df["Invoice Date"]
+    )
 
     return df
 
@@ -20,7 +36,7 @@ def calculate_dashboard_kpis(df):
     Calculate Dashboard KPIs
     """
 
-    print(df.columns.tolist())    
+        
     
     total_sales = df["Net Sales"].sum()
 
@@ -29,8 +45,10 @@ def calculate_dashboard_kpis(df):
     total_orders = df["Invoice No"].nunique()
     
     profit_margin = (
-        total_profit / total_sales * 100
-    )
+    (total_profit / total_sales) * 100
+    if total_sales > 0
+    else 0
+)
 
     quantity_sold = df["Quantity"].sum()
 
@@ -178,3 +196,80 @@ def business_health_score(kpis):
     status["Best Brand"] = f"🟢 {kpis['Best Brand']}"
 
     return score, status
+
+def prepare_ai_context(df, kpis):
+    """
+    Prepare business context for Gemini AI.
+    """
+
+    region_sales = (
+        df.groupby("Region")["Net Sales"]
+        .sum()
+        .sort_values(ascending=False)
+    )
+
+    brand_sales = (
+        df.groupby("Brand")["Net Sales"]
+        .sum()
+        .sort_values(ascending=False)
+    )
+
+    category_sales = (
+        df.groupby("Category")["Net Sales"]
+        .sum()
+        .sort_values(ascending=False)
+    )
+
+    top_customer = (
+        df.groupby("Customer Name")["Net Sales"]
+        .sum()
+        .idxmax()
+    )
+
+    best_month = (
+        df.groupby(df["Invoice Date"].dt.strftime("%B"))["Net Sales"]
+        .sum()
+        .idxmax()
+    )
+
+    context = f"""
+Business Summary
+
+Total Sales:
+₹{kpis["Total Sales"]:,.2f}
+
+Total Profit:
+₹{kpis["Total Profit"]:,.2f}
+
+Profit Margin:
+{kpis["Profit Margin %"]}%
+
+Total Orders:
+{kpis["Total Orders"]}
+
+Quantity Sold:
+{kpis["Quantity Sold"]}
+
+Best Region:
+{kpis["Best Region"]}
+
+Best Brand:
+{kpis["Best Brand"]}
+
+Top Customer:
+{top_customer}
+
+Best Month:
+{best_month}
+
+Sales by Region:
+{region_sales.to_string()}
+
+Sales by Brand:
+{brand_sales.head(10).to_string()}
+
+Sales by Category:
+{category_sales.to_string()}
+"""
+
+    return context

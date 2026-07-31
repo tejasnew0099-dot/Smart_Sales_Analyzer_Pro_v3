@@ -38,7 +38,7 @@ Rules
 # AI CHAT
 # ==========================================================
 
-AI_CHAT_PROMPT = """
+ASK_AI_PROMPT = """
 You are an experienced Business Data Analyst.
 
 You will receive:

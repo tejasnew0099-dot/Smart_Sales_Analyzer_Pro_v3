@@ -4,26 +4,31 @@ Smart Sales Analyzer Pro v3
 """
 
 from ai.llm_engine import ask_llm
-from ai.prompts import AI_CHAT_PROMPT
+from ai.prompts import ASK_AI_PROMPT
 
 
-def ask_business_question(question: str, business_data: dict) -> str:
+def ask_business_question(question: str, ai_context: str) -> str:
     """
-    Answers a user's business question using available KPI data.
+    Answer business questions using prepared AI context.
     """
 
-    prompt = AI_CHAT_PROMPT + "\n\n"
+    user_prompt = f"""
+Business Data
 
-    prompt += "Business KPI Data\n"
-    prompt += "-----------------\n"
+{ai_context}
 
-    for key, value in business_data.items():
-        prompt += f"{key}: {value}\n"
+----------------------------
 
-    prompt += "\n"
+User Question:
 
-    prompt += "User Question\n"
-    prompt += "-------------\n"
-    prompt += question
+{question}
 
-    return ask_llm(prompt)
+Answer only based on the business data provided.
+If information is unavailable, clearly state that.
+Provide practical business insights where possible.
+"""
+
+    return ask_llm(
+        ASK_AI_PROMPT,
+        user_prompt
+    )

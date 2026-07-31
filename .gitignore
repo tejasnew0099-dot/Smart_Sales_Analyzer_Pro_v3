@@ -1,26 +1,43 @@
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
+*$py.class
 
 # Virtual Environment
+.venv/
 venv/
+env/
+
+# Environment Variables
 .env
 
-# IDE
+# VS Code
 .vscode/
-.idea/
 
-# OS
-Thumbs.db
+# Streamlit
+.streamlit/secrets.toml
+
+# Logs
+logs/
+*.log
+
+# Output
+output/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS Files
 .DS_Store
+Thumbs.db
 
-# Python caches
-.pytest_cache/
-.mypy_cache/
+# Excel Files (if you don't want to upload them)
+*.xlsx
+*.xls
 
-# Streamlit cache
-.streamlit/
+# Keep placeholder folders
+!.gitkeepgit status
 
-# Excel temp files
-~$*.xlsx
+# Test scripts
+test_*.py
+ai_connection_test.py

@@ -1,35 +1,32 @@
-PROJECT_NAME = "Smart Sales Analyzer Pro"
-
-INPUT_FOLDER = "data"
-
-OUTPUT_FOLDER = "output"
-
-LOG_FOLDER = "logs"
-
-REPORT_FOLDER = "reports"
-
-INPUT_FILE = "Sales_Data.xlsx"
-
-OUTPUT_FILE = "Sales_Report_Processed.xlsx"
-
-TOTAL_RECORDS = 100000
-
+"""
+config.py
+Smart Sales Analyzer Pro v3
+"""
 
 from pathlib import Path
+
+# -------------------------------------------------
+# Project Paths
+# -------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
 
 DATA_DIR = BASE_DIR / "data"
-OUTPUT_DIR = BASE_DIR / "output"
 REPORTS_DIR = BASE_DIR / "reports"
-LOGS_DIR = BASE_DIR / "logs"
+ASSETS_DIR = BASE_DIR / "assets"
 
-CUSTOMER_MASTER_FILE = DATA_DIR / "Customer_Master.xlsx"
-PRODUCT_MASTER_FILE = DATA_DIR / "Product_Master.xlsx"
+# -------------------------------------------------
+# Files
+# -------------------------------------------------
+
 SALES_DATA_FILE = DATA_DIR / "Sales_Data.csv"
 
-SUMMARY_SHEET = "Sales Summary"
+# -------------------------------------------------
+# Dashboard
+# -------------------------------------------------
 
-GST_RATE = 18
+PROJECT_NAME = "Smart Sales Analyzer Pro"
 
-DEFAULT_RECORDS = 1000
+PAGE_TITLE = "Smart Sales Analyzer Pro"
+
+PAGE_ICON = "📊"
