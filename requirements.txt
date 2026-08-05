@@ -13,3 +13,5 @@ openpyxl>=3.1.5
 xlsxwriter>=3.2.5
 
 Pillow>=11.3.0
+
+python-certifi-win32
