@@ -1,55 +1,44 @@
 """
 LLM Engine
-Production Ready Gemini Implementation
+Groq
 """
 
-import google.generativeai as genai
+from groq import Groq
 
 from ai.config import (
-    GEMINI_API_KEY,
-    GEMINI_MODEL,
+    GROQ_API_KEY,
+    GROQ_MODEL,
 )
 
-# Configure Gemini
-genai.configure(api_key=GEMINI_API_KEY)
-
-model = genai.GenerativeModel(GEMINI_MODEL)
+client = Groq(api_key=GROQ_API_KEY)
 
 
 def ask_llm(system_prompt: str, user_prompt: str) -> str:
-    """
-    Send prompt to Gemini and return response.
-    """
 
-    if not GEMINI_API_KEY:
-        return "❌ Gemini API Key not found."
+    if not GROQ_API_KEY:
+        return "❌ Groq API Key not found."
 
     try:
 
-        prompt = f"""
-{system_prompt}
-
-{user_prompt}
-"""
-
-        response = model.generate_content(
-            prompt,
-            generation_config={
-                "temperature": 0.2,
-                "max_output_tokens": 800,
-            },
+        completion = client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+                {
+                    "role": "user",
+                    "content": user_prompt,
+                },
+            ],
+            temperature=0.3,
         )
 
-        if not response:
-            return "❌ Empty response received from Gemini."
-
-        if hasattr(response, "text") and response.text:
-            return response.text
-
-        return "❌ Gemini returned no text."
+        return completion.choices[0].message.content
 
     except Exception as e:
 
-        print("Gemini Error:", str(e))
+        print(e)
 
-        return f"❌ AI Error:\n{str(e)}"
+        return f"❌ AI Error:\n{e}"
