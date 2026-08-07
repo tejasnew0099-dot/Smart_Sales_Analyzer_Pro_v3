@@ -31,12 +31,12 @@ output/
 .DS_Store
 Thumbs.db
 
-# Excel Files (if you don't want to upload them)
+# Excel Files (optional)
 *.xlsx
 *.xls
 
 # Keep placeholder folders
-!.gitkeepgit status
+!.gitkeep
 
 # Test scripts
 test_*.py
