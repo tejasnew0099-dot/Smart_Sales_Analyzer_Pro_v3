@@ -1,9 +1,9 @@
-streamlit>=1.46.0
+streamlit==1.56.2
 
-pandas>=2.3.0
-numpy>=2.3.0
-plotly>=6.2.0
-matplotlib>=3.10.0
+pandas>=2.3.0,<3
+numpy>=2.3.0,<3
+plotly>=6.2.0,<7
+matplotlib>=3.10.0,<4
 
 groq>=0.30.0
 
@@ -12,7 +12,7 @@ python-dotenv>=1.0.1
 openpyxl>=3.1.5
 xlsxwriter>=3.2.5
 
-Pillow>=11.3.0
+Pillow>=11.3.0,<13
 
 python-certifi-win32
 truststore
