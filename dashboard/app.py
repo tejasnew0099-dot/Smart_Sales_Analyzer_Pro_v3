@@ -56,14 +56,26 @@ st.caption("AI Powered Business Intelligence Platform")
 
 st.divider()
 
+st.subheader("📁 Upload Sales Dataset")
+
+uploaded_file = st.file_uploader(
+    "Upload your Excel file",
+    type=["xlsx", "xls"]
+)
+
+if uploaded_file is not None:
+    df = pd.read_excel(uploaded_file)
+else:
+    df = load_dashboard_data()
+
 # ----------------------------------------------------
 # Load Dataset
 # ----------------------------------------------------
-df = load_dashboard_data()
+# df = load_dashboard_data()
 
-if df is None or len(df) == 0:
-    st.error("No dataset found.")
-    st.stop()
+# if df is None or len(df) == 0:
+#   st.error("No dataset found.")
+#    st.stop()
 
 # ----------------------------------------------------
 # Calculate KPIs
@@ -97,6 +109,8 @@ col4.metric(
 )
 
 st.divider()
+
+
 
 # ---------------------------------------------------
 # AI EXECUTIVE SUMMARY
