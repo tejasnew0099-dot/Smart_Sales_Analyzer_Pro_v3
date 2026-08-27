@@ -4,14 +4,17 @@ from pathlib import Path
 # ----------------------------------------------------
 # Project Root
 # ----------------------------------------------------
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
+
 # ----------------------------------------------------
 # Imports
 # ----------------------------------------------------
+
 import streamlit as st
 import pandas as pd
 
@@ -20,25 +23,41 @@ from dashboard.dashboard_engine import (
     calculate_dashboard_kpis,
     generate_business_insights,
     business_health_score,
-    prepare_ai_context
+    prepare_ai_context,
 )
 
-from ai.executive_summary import generate_executive_summary
-from ai.ai_chat import ask_business_question
-from ai.business_advisor import generate_business_advice
+from dashboard.column_mapper import (
+    show_mapping_ui,
+)
+
+from ai.executive_summary import (
+    generate_executive_summary,
+)
+
+from ai.ai_chat import (
+    ask_business_question,
+)
+
+from ai.business_advisor import (
+    generate_business_advice,
+)
+
 
 # ----------------------------------------------------
 # Page Config
 # ----------------------------------------------------
+
 st.set_page_config(
     page_title="Smart Sales Analyzer Pro",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
 )
+
 
 # ----------------------------------------------------
 # Session State
 # ----------------------------------------------------
+
 if "summary" not in st.session_state:
     st.session_state.summary = ""
 
@@ -48,325 +67,770 @@ if "chat_answer" not in st.session_state:
 if "business_advice" not in st.session_state:
     st.session_state.business_advice = ""
 
+if "ai_response" not in st.session_state:
+    st.session_state.ai_response = None
+
+if "chat_response" not in st.session_state:
+    st.session_state.chat_response = None
+
+if "mapping_confirmed" not in st.session_state:
+    st.session_state.mapping_confirmed = False
+
+if "mapped_dataframe" not in st.session_state:
+    st.session_state.mapped_dataframe = None
+
+if "mapping_signature" not in st.session_state:
+    st.session_state.mapping_signature = None
+
+
 # ----------------------------------------------------
 # Title
 # ----------------------------------------------------
-st.title("🚀 Smart Sales Analyzer Pro v3")
-st.caption("AI Powered Business Intelligence Platform")
+
+st.title(
+    "🚀 Smart Sales Analyzer Pro v3"
+)
+
+st.caption(
+    "AI Powered Business Intelligence Platform"
+)
 
 st.divider()
 
-st.subheader("📁 Upload Sales Dataset")
+
+# ====================================================
+# DATA UPLOAD
+# ====================================================
+
+st.subheader(
+    "📁 Upload Sales Dataset"
+)
 
 uploaded_file = st.file_uploader(
     "Upload your Excel file",
-    type=["xlsx", "xls"]
+    type=[
+        "xlsx",
+        "xls",
+    ],
+    help=(
+        "Upload sales data from retail, "
+        "e-commerce, B2B, IT solutions, "
+        "SaaS, distribution or services companies."
+    ),
 )
 
+
+# ----------------------------------------------------
+# Load uploaded dataset
+# ----------------------------------------------------
+
 if uploaded_file is not None:
-    df = pd.read_excel(uploaded_file)
+
+    try:
+
+        raw_df = pd.read_excel(
+            uploaded_file
+        )
+
+    except Exception as e:
+
+        st.error(
+            f"❌ Unable to read Excel file: {e}"
+        )
+
+        st.stop()
+
 else:
-    df = load_dashboard_data()
+
+    raw_df = load_dashboard_data()
+
 
 # ----------------------------------------------------
-# Load Dataset
+# Empty dataset check
 # ----------------------------------------------------
-# df = load_dashboard_data()
 
-# if df is None or len(df) == 0:
-#   st.error("No dataset found.")
-#    st.stop()
+if raw_df is None or len(raw_df) == 0:
 
-# ----------------------------------------------------
-# Calculate KPIs
-# ----------------------------------------------------
-kpis = calculate_dashboard_kpis(df)
+    st.error(
+        "❌ No usable dataset found."
+    )
 
-ai_context = prepare_ai_context(df, kpis)
+    st.stop()
 
-st.subheader("📊 Business KPI Dashboard")
+
+# ====================================================
+# UNIVERSAL COLUMN MAPPING
+# ====================================================
+
+if uploaded_file is not None:
+
+    # ------------------------------------------------
+    # Create a signature for uploaded dataset
+    # ------------------------------------------------
+
+    current_signature = (
+        uploaded_file.name,
+        uploaded_file.size,
+        tuple(raw_df.columns),
+    )
+
+    # ------------------------------------------------
+    # Reset mapping when a different file is uploaded
+    # ------------------------------------------------
+
+    if (
+        st.session_state.mapping_signature
+        != current_signature
+    ):
+
+        st.session_state.mapping_signature = (
+            current_signature
+        )
+
+        st.session_state.mapping_confirmed = False
+
+        st.session_state.mapped_dataframe = None
+
+        st.session_state.ai_response = None
+
+        st.session_state.chat_response = None
+
+        st.session_state.business_advice = None
+
+
+    # ------------------------------------------------
+    # Mapping
+    # ------------------------------------------------
+
+    if not st.session_state.mapping_confirmed:
+
+        standardized_df, mapping_df, confirmed = (
+            show_mapping_ui(
+                raw_df
+            )
+        )
+
+        if not confirmed:
+
+            st.info(
+                "👆 Review the detected column mappings "
+                "and click **Confirm Mapping & Analyze Dataset** "
+                "to continue."
+            )
+
+            st.stop()
+
+        st.session_state.mapped_dataframe = (
+            standardized_df
+        )
+
+        st.session_state.mapping_confirmed = True
+
+        # Streamlit rerun to continue with mapped data
+        st.rerun()
+
+
+    df = st.session_state.mapped_dataframe
+
+else:
+
+    df = raw_df
+
+
+# ====================================================
+# DATA VALIDATION
+# ====================================================
+
+if df is None or len(df) == 0:
+
+    st.error(
+        "❌ Dataset contains no rows."
+    )
+
+    st.stop()
+
+
+# ====================================================
+# CALCULATE KPIs
+# ====================================================
+
+try:
+
+    kpis = calculate_dashboard_kpis(
+        df
+    )
+
+except Exception as e:
+
+    st.error(
+        "❌ Unable to calculate dashboard KPIs."
+    )
+
+    st.exception(e)
+
+    st.stop()
+
+
+# ====================================================
+# AI CONTEXT
+# ====================================================
+
+try:
+
+    ai_context = prepare_ai_context(
+        df,
+        kpis,
+    )
+
+except Exception as e:
+
+    st.error(
+        "❌ Unable to prepare AI business context."
+    )
+
+    st.exception(e)
+
+    st.stop()
+
+
+# ====================================================
+# BUSINESS KPI DASHBOARD
+# ====================================================
+
+st.subheader(
+    "📊 Business KPI Dashboard"
+)
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric(
-    "Revenue",
-    f"₹ {kpis['Total Sales']:,.0f}"
+
+with col1:
+
+    st.metric(
+        "Revenue",
+        f"₹ {kpis['Total Sales']:,.0f}",
+    )
+
+
+with col2:
+
+    st.metric(
+        "Profit",
+        f"₹ {kpis['Total Profit']:,.0f}",
+    )
+
+
+with col3:
+
+    st.metric(
+        "Orders",
+        f"{kpis['Total Orders']:,}",
+    )
+
+
+with col4:
+
+    st.metric(
+        "Profit Margin",
+        f"{kpis['Profit Margin %']:.2f}%",
+    )
+
+
+# ====================================================
+# DATASET INFORMATION
+# ====================================================
+
+st.caption(
+    f"📋 {len(df):,} rows loaded | "
+    f"{len(df.columns):,} standardized columns"
 )
 
-col2.metric(
-    "Profit",
-    f"₹ {kpis['Total Profit']:,.0f}"
-)
-
-col3.metric(
-    "Orders",
-    f"{kpis['Total Orders']:,}"
-)
-
-col4.metric(
-    "Profit Margin",
-    f"{kpis['Profit Margin %']:.2f}%"
-)
 
 st.divider()
 
 
-
-# ---------------------------------------------------
+# ====================================================
 # AI EXECUTIVE SUMMARY
-# ---------------------------------------------------
+# ====================================================
 
-st.subheader("🤖 AI Business Intelligence")
+st.subheader(
+    "🤖 AI Business Intelligence"
+)
 
-if "ai_response" not in st.session_state:
-    st.session_state["ai_response"] = None
 
 if st.button(
     "🚀 Generate AI Executive Summary",
-    use_container_width=True
+    use_container_width=True,
 ):
 
-    with st.spinner("Gemini is analyzing your business..."):
+    with st.spinner(
+        "AI is analyzing your business..."
+    ):
 
-        ai_response = generate_executive_summary(ai_context)
+        try:
 
-        st.session_state["ai_response"] = ai_response
+            ai_response = (
+                generate_executive_summary(
+                    ai_context
+                )
+            )
 
-# ---------------------------------------------------
-# SHOW AI RESPONSE
-# ---------------------------------------------------
+            st.session_state.ai_response = (
+                ai_response
+            )
 
-if st.session_state["ai_response"]:
+        except Exception as e:
 
-    ai_response = st.session_state["ai_response"]
+            st.session_state.ai_response = (
+                f"❌ AI Error: {e}"
+            )
 
-    st.success("✅ AI Analysis Complete")
 
-    with st.container(border=True):
+# ====================================================
+# SHOW AI REPORT
+# ====================================================
 
-        st.markdown("## 🧠 AI Business Intelligence Report")
+if st.session_state.ai_response:
 
-        tabs = st.tabs([
-            "📈 Executive Summary",
-            "💪 Strengths",
-            "⚠ Risks",
-            "🚀 Opportunities",
-            "✅ Action Plan"
-        ])
+    ai_response = (
+        st.session_state.ai_response
+    )
 
-        sections = ai_response.split("###")
+    if str(ai_response).startswith(
+        "❌ AI Error:"
+    ):
 
-        summary = ""
-        strengths = ""
-        risks = ""
-        opportunities = ""
-        actions = ""
+        st.error(
+            ai_response
+        )
 
-        for section in sections:
+    else:
 
-            section_lower = section.lower()
+        st.success(
+            "✅ AI Analysis Complete"
+        )
 
-            if "strength" in section_lower:
-                strengths = section.strip()
+        with st.container(
+            border=True
+        ):
 
-            elif "risk" in section_lower:
-                risks = section.strip()
+            st.markdown(
+                "## 🧠 AI Business Intelligence Report"
+            )
 
-            elif "opportun" in section_lower:
-                opportunities = section.strip()
+            tabs = st.tabs(
+                [
+                    "📈 Executive Summary",
+                    "💪 Strengths",
+                    "⚠ Risks",
+                    "🚀 Opportunities",
+                    "✅ Action Plan",
+                ]
+            )
 
-            elif "action" in section_lower or "recommend" in section_lower:
-                actions = section.strip()
+            sections = (
+                ai_response.split("###")
+            )
 
-            else:
-                summary += section
+            summary = ""
+            strengths = ""
+            risks = ""
+            opportunities = ""
+            actions = ""
 
-        with tabs[0]:
+            for section in sections:
 
-            st.markdown(summary)
+                section_lower = (
+                    section.lower()
+                )
 
-        with tabs[1]:
+                if "strength" in section_lower:
 
-            if strengths:
-                st.markdown(strengths)
-            else:
-                st.info("No strengths detected.")
+                    strengths = (
+                        section.strip()
+                    )
 
-        with tabs[2]:
+                elif "risk" in section_lower:
 
-            if risks:
-                st.markdown(risks)
-            else:
-                st.info("No risks detected.")
+                    risks = (
+                        section.strip()
+                    )
 
-        with tabs[3]:
+                elif "opportun" in section_lower:
 
-            if opportunities:
-                st.markdown(opportunities)
-            else:
-                st.info("No opportunities detected.")
+                    opportunities = (
+                        section.strip()
+                    )
 
-        with tabs[4]:
+                elif (
+                    "action" in section_lower
+                    or "recommend" in section_lower
+                ):
 
-            if actions:
-                st.markdown(actions)
-            else:
-                st.info("No recommendations generated.")
+                    actions = (
+                        section.strip()
+                    )
+
+                else:
+
+                    summary += section
+
+
+            with tabs[0]:
+
+                st.markdown(
+                    summary
+                )
+
+
+            with tabs[1]:
+
+                if strengths:
+
+                    st.markdown(
+                        strengths
+                    )
+
+                else:
+
+                    st.info(
+                        "No strengths detected."
+                    )
+
+
+            with tabs[2]:
+
+                if risks:
+
+                    st.markdown(
+                        risks
+                    )
+
+                else:
+
+                    st.info(
+                        "No risks detected."
+                    )
+
+
+            with tabs[3]:
+
+                if opportunities:
+
+                    st.markdown(
+                        opportunities
+                    )
+
+                else:
+
+                    st.info(
+                        "No opportunities detected."
+                    )
+
+
+            with tabs[4]:
+
+                if actions:
+
+                    st.markdown(
+                        actions
+                    )
+
+                else:
+
+                    st.info(
+                        "No recommendations generated."
+                    )
+
 
 st.divider()
 
-# ---------------------------------------------------
-# ASK YOUR DATA
-# ---------------------------------------------------
 
-st.subheader("💬 Ask Your Data")
+# ====================================================
+# ASK YOUR DATA
+# ====================================================
+
+st.subheader(
+    "💬 Ask Your Data"
+)
+
 
 question = st.text_input(
     "Ask a business question",
-    placeholder="Example: Which region is underperforming?"
+    placeholder=(
+        "Example: Which product has the highest sales?"
+    ),
 )
 
-if "chat_response" not in st.session_state:
-    st.session_state["chat_response"] = None
 
 if st.button(
     "🤖 Ask AI",
-    use_container_width=True
+    use_container_width=True,
 ):
 
     if question.strip() == "":
 
-        st.warning("Please enter a question.")
+        st.warning(
+            "Please enter a question."
+        )
 
     else:
 
-        with st.spinner("Thinking..."):
+        with st.spinner(
+            "AI is analyzing your question..."
+        ):
 
-            chat_prompt = {
+            try:
 
-                "Question": question,
+                response = (
+                    ask_business_question(
+                        question,
+                        ai_context,
+                    )
+                )
 
-                "Revenue": f"₹ {kpis['Total Sales']:,.0f}",
+                st.session_state.chat_response = (
+                    response
+                )
 
-                "Profit": f"₹ {kpis['Total Profit']:,.0f}",
+            except Exception as e:
 
-                "Orders": f"{kpis['Total Orders']:,}",
+                st.session_state.chat_response = (
+                    f"❌ AI Error: {e}"
+                )
 
-                "Profit Margin": f"{kpis['Profit Margin %']}%",
 
-                "Average Order Value": f"₹ {kpis['Average Order Value']:,.2f}",
+if st.session_state.chat_response:
 
-                "Top Region": kpis["Best Region"],
-
-                "Top Brand": kpis["Best Brand"]
-
-            }
-
-            response = ask_business_question(question,ai_context)
-
-            st.session_state["chat_response"] = response
-
-if st.session_state["chat_response"]:
-
-    st.info(st.session_state["chat_response"])
-
-st.divider()
-
-st.subheader("🧠 AI Business Advisor")
-
-if "business_advice" not in st.session_state:
-    st.session_state["business_advice"] = None
-
-if st.button("📈 Generate Business Advice", use_container_width=True):
-
-    with st.spinner("Analyzing business strategy..."):
-
-        advice = generate_business_advice(ai_context)
-
-        st.session_state["business_advice"] = advice
-
-if st.session_state["business_advice"]:
-
-    st.success("AI Business Advisor")
-
-    st.markdown(st.session_state["business_advice"])
-
-# ---------------------------------------------------
-# BUSINESS HEALTH
-# ---------------------------------------------------
-
-st.divider()
-
-st.subheader("📈 Business Health")
-
-score, status = business_health_score(kpis)
-
-health_col1, health_col2 = st.columns(2)
-
-with health_col1:
-
-    st.metric(
-        "Business Health Score",
-        score
+    response = (
+        st.session_state.chat_response
     )
 
-with health_col2:
+    if str(response).startswith(
+        "❌ AI Error:"
+    ):
 
-    st.write("### 📋 Business Status")
-
-    if isinstance(status, dict):
-
-        for key, value in status.items():
-
-            st.write(f"**{key}** : {value}")
+        st.error(
+            response
+        )
 
     else:
 
-        st.success(status)
+        st.info(
+            response
+        )
 
-# ---------------------------------------------------
-# BUSINESS INSIGHTS
-# ---------------------------------------------------
 
 st.divider()
 
-st.subheader("📊 Rule Based Business Insights")
+
+# ====================================================
+# AI BUSINESS ADVISOR
+# ====================================================
+
+st.subheader(
+    "🧠 AI Business Advisor"
+)
+
+
+if st.button(
+    "📈 Generate Business Advice",
+    use_container_width=True,
+):
+
+    with st.spinner(
+        "Analyzing business strategy..."
+    ):
+
+        try:
+
+            advice = (
+                generate_business_advice(
+                    ai_context
+                )
+            )
+
+            st.session_state.business_advice = (
+                advice
+            )
+
+        except Exception as e:
+
+            st.session_state.business_advice = (
+                f"❌ AI Error: {e}"
+            )
+
+
+if st.session_state.business_advice:
+
+    advice = (
+        st.session_state.business_advice
+    )
+
+    if str(advice).startswith(
+        "❌ AI Error:"
+    ):
+
+        st.error(
+            advice
+        )
+
+    else:
+
+        st.success(
+            "AI Business Advisor"
+        )
+
+        st.markdown(
+            advice
+        )
+
+
+# ====================================================
+# BUSINESS HEALTH
+# ====================================================
+
+st.divider()
+
+st.subheader(
+    "📈 Business Health"
+)
+
 
 try:
 
-    insights = generate_business_insights(df, kpis)
+    score, status = (
+        business_health_score(
+            kpis
+        )
+    )
 
-    if isinstance(insights, list):
+    health_col1, health_col2 = (
+        st.columns(2)
+    )
 
-        for item in insights:
 
-            st.write("•", item)
+    with health_col1:
 
-    else:
+        st.metric(
+            "Business Health Score",
+            score,
+        )
 
-        st.write(insights)
+
+    with health_col2:
+
+        st.write(
+            "### 📋 Business Status"
+        )
+
+        if isinstance(
+            status,
+            dict,
+        ):
+
+            for key, value in status.items():
+
+                st.write(
+                    f"**{key}** : {value}"
+                )
+
+        else:
+
+            st.success(
+                status
+            )
 
 except Exception as e:
 
-    st.warning(e)
+    st.warning(
+        f"Unable to calculate business health: {e}"
+    )
 
-# ---------------------------------------------------
-# DATA PREVIEW
-# ---------------------------------------------------
+
+# ====================================================
+# RULE-BASED BUSINESS INSIGHTS
+# ====================================================
 
 st.divider()
 
-st.subheader("📋 Dataset Preview")
+st.subheader(
+    "📊 Rule Based Business Insights"
+)
+
+
+try:
+
+    insights = (
+        generate_business_insights(
+            df,
+            kpis,
+        )
+    )
+
+    if isinstance(
+        insights,
+        list,
+    ):
+
+        for item in insights:
+
+            st.write(
+                "•",
+                item,
+            )
+
+    else:
+
+        st.write(
+            insights
+        )
+
+except Exception as e:
+
+    st.warning(
+        f"Unable to generate insights: {e}"
+    )
+
+
+# ====================================================
+# DATA PREVIEW
+# ====================================================
+
+st.divider()
+
+st.subheader(
+    "📋 Dataset Preview"
+)
+
 
 st.dataframe(
     df.head(20),
-    use_container_width=True
+    use_container_width=True,
 )
 
-# ---------------------------------------------------
+
+# ====================================================
 # KPI DEBUG
-# ---------------------------------------------------
+# ====================================================
 
-with st.expander("🔍 Dashboard KPI Values"):
+with st.expander(
+    "🔍 Dashboard KPI Values"
+):
 
-    st.write(kpis)
+    st.write(
+        kpis
+    )
+
+
+# ====================================================
+# STANDARDIZED COLUMN LIST
+# ====================================================
+
+with st.expander(
+    "🔍 Standardized Dataset Columns"
+):
+
+    st.write(
+        list(df.columns)
+    )
