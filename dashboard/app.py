@@ -1,4 +1,5 @@
 import sys
+import re
 from pathlib import Path
 
 # ----------------------------------------------------
@@ -392,13 +393,9 @@ if st.button(
 
 if st.session_state.ai_response:
 
-    ai_response = (
-        st.session_state.ai_response
-    )
+    ai_response = st.session_state.ai_response
 
-    if str(ai_response).startswith(
-        "❌ AI Error:"
-    ):
+    if str(ai_response).startswith("❌ AI Error:"):
 
         st.error(
             ai_response
@@ -428,60 +425,221 @@ if st.session_state.ai_response:
                 ]
             )
 
-            sections = (
-                ai_response.split("###")
-            )
+            # ------------------------------------------------
+            # Normalize AI headings
+            # ------------------------------------------------
 
-            summary = ""
-            strengths = ""
-            risks = ""
-            opportunities = ""
-            actions = ""
+            def normalize_heading(text):
 
-            for section in sections:
+                text = str(text).strip()
 
-                section_lower = (
-                    section.lower()
+                # Remove markdown heading symbols
+                text = re.sub(
+                    r"^#{1,6}\s*",
+                    "",
+                    text
                 )
 
-                if "strength" in section_lower:
+                # Remove bullet markers
+                text = re.sub(
+                    r"^[-*•]\s*",
+                    "",
+                    text
+                )
 
-                    strengths = (
-                        section.strip()
-                    )
+                # Remove numbered heading markers
+                text = re.sub(
+                    r"^\d+[\.)]\s*",
+                    "",
+                    text
+                )
 
-                elif "risk" in section_lower:
+                # Remove bold markdown around the whole heading
+                text = re.sub(
+                    r"^\*\*(.*?)\*\*$",
+                    r"\1",
+                    text
+                )
 
-                    risks = (
-                        section.strip()
-                    )
+                # Remove trailing colon
+                text = text.rstrip(":")
 
-                elif "opportun" in section_lower:
+                # Normalize spaces
+                text = re.sub(
+                    r"\s+",
+                    " ",
+                    text
+                )
 
-                    opportunities = (
-                        section.strip()
-                    )
+                return text.strip().lower()
 
-                elif (
-                    "action" in section_lower
-                    or "recommend" in section_lower
-                ):
+            # ------------------------------------------------
+            # Parse sections
+            # ------------------------------------------------
 
-                    actions = (
-                        section.strip()
+            sections = {
+                "executive": [],
+                "strengths": [],
+                "risks": [],
+                "opportunities": [],
+                "actions": [],
+            }
+
+            current_section = "executive"
+
+            for line in str(ai_response).splitlines():
+
+                stripped = line.strip()
+
+                if not stripped:
+                    # Preserve a little spacing inside sections
+                    if sections[current_section]:
+                        sections[current_section].append("")
+                    continue
+
+                normalized = normalize_heading(
+                    stripped
+                )
+
+                # Executive Summary
+                if normalized in {
+                    "executive summary",
+                    "summary",
+                }:
+
+                    current_section = "executive"
+                    continue
+
+                # Strengths
+                elif normalized in {
+                    "strength",
+                    "strengths",
+                    "key strength",
+                    "key strengths",
+                }:
+
+                    current_section = "strengths"
+                    continue
+
+                # Risks
+                elif normalized in {
+                    "risk",
+                    "risks",
+                    "business risk",
+                    "business risks",
+                }:
+
+                    current_section = "risks"
+                    continue
+
+                # Opportunities
+                elif normalized in {
+                    "opportunity",
+                    "opportunities",
+                    "growth opportunity",
+                    "growth opportunities",
+                }:
+
+                    current_section = "opportunities"
+                    continue
+
+                # Action Plan / Recommendations
+                elif normalized in {
+                    "action",
+                    "actions",
+                    "action plan",
+                    "recommendation",
+                    "recommendations",
+                    "recommended actions",
+                }:
+
+                    current_section = "actions"
+                    continue
+
+                # ------------------------------------------------
+                # Store content under current section
+                # ------------------------------------------------
+
+                sections[current_section].append(
+                    line
+                )
+
+            # ------------------------------------------------
+            # Convert sections to markdown
+            # ------------------------------------------------
+
+            def clean_section(lines):
+
+                # Remove empty lines from beginning/end,
+                # while preserving useful spacing inside.
+                while lines and not lines[0].strip():
+                    lines.pop(0)
+
+                while lines and not lines[-1].strip():
+                    lines.pop()
+
+                return "\n".join(lines).strip()
+
+            summary = clean_section(
+                sections["executive"]
+            )
+
+            strengths = clean_section(
+                sections["strengths"]
+            )
+
+            risks = clean_section(
+                sections["risks"]
+            )
+
+            opportunities = clean_section(
+                sections["opportunities"]
+            )
+
+            actions = clean_section(
+                sections["actions"]
+            )
+
+            # ------------------------------------------------
+            # Safety fallback
+            # ------------------------------------------------
+
+            content_sections_found = any(
+                [
+                    strengths,
+                    risks,
+                    opportunities,
+                    actions,
+                ]
+            )
+
+            if not content_sections_found:
+
+                summary = str(
+                    ai_response
+                ).strip()
+
+            # ------------------------------------------------
+            # EXECUTIVE SUMMARY
+            # ------------------------------------------------
+
+            with tabs[0]:
+
+                if summary:
+
+                    st.markdown(
+                        summary
                     )
 
                 else:
 
-                    summary += section
+                    st.info(
+                        "No executive summary detected."
+                    )
 
-
-            with tabs[0]:
-
-                st.markdown(
-                    summary
-                )
-
+            # ------------------------------------------------
+            # STRENGTHS
+            # ------------------------------------------------
 
             with tabs[1]:
 
@@ -497,6 +655,9 @@ if st.session_state.ai_response:
                         "No strengths detected."
                     )
 
+            # ------------------------------------------------
+            # RISKS
+            # ------------------------------------------------
 
             with tabs[2]:
 
@@ -512,6 +673,9 @@ if st.session_state.ai_response:
                         "No risks detected."
                     )
 
+            # ------------------------------------------------
+            # OPPORTUNITIES
+            # ------------------------------------------------
 
             with tabs[3]:
 
@@ -527,6 +691,9 @@ if st.session_state.ai_response:
                         "No opportunities detected."
                     )
 
+            # ------------------------------------------------
+            # ACTION PLAN
+            # ------------------------------------------------
 
             with tabs[4]:
 
@@ -539,11 +706,8 @@ if st.session_state.ai_response:
                 else:
 
                     st.info(
-                        "No recommendations generated."
+                        "No action plan detected."
                     )
-
-
-st.divider()
 
 
 # ====================================================
